@@ -454,6 +454,25 @@ struct DebtMoneyMovedTests {
         #expect(try await balance(repository) == 1050)
     }
 
+    @Test func settlementRecordsKeepTheChosenLabel() async throws {
+        let (repository, viewModel, records, account) = try await setup()
+        try await repository.createTag(name: "Family", color: .indigo)
+        let label = try #require(try await repository.fetchTags().first).id
+
+        try await viewModel.save(Debt(person: "Ana", direction: .owedToMe, amount: 300), moneyMovedThrough: account)
+        try await viewModel.pay(try #require(viewModel.debts.first), amount: 100, account: account,
+                                categoryID: nil, tagIDs: [label])
+        try await viewModel.save(Debt(person: "Ben", direction: .owedToMe, amount: 40))
+        let shared = try #require(viewModel.debts.first { $0.debt.person == "Ben" })
+        try await viewModel.pay(shared, amount: 40, account: account,
+                                categoryID: try #require(records.categories.first).id, tagIDs: [label])
+
+        let repayment = try #require(viewModel.debts.first { $0.debt.person == "Ana" }?.payments.first?.recordID)
+        let settlement = try #require(viewModel.debts.first { $0.debt.person == "Ben" }?.payments.first?.recordID)
+        #expect(records.records.first { $0.id == repayment }?.draft.tagIDs == [label])
+        #expect(records.records.first { $0.id == settlement }?.draft.tagIDs == [label])
+    }
+
     @Test func loanRecordsAreTitledForTheirDebtAndOtherSettlementsAreNot() async throws {
         let (_, viewModel, records, account) = try await setup()
         try await viewModel.save(Debt(person: "Ana", direction: .owedToMe, amount: 300), moneyMovedThrough: account)

@@ -553,6 +553,8 @@ Same day, the Show All button was repeated at the bottom trailing edge of the hi
 
 Collapsed records (2026-11-25): the debt screen's Records list, one row per step that touched a balance, grew as long as History. It now collapses the same way: the latest 3 records, then the same Show All button at the bottom trailing edge, each list expanding on its own and both starting collapsed when the screen opens. Records were listed oldest first, so they are now newest first, matching History; otherwise "the latest 3" would have been the oldest.
 
+Settlement labels (2026-11-30): the record a settlement adds could only be labelled by opening it afterwards in the record editor. The settle sheet's Ledger section now ends with the record editor's Label row and picker (one label, or none), shown while "Also add a record" is on. The label goes on the record it writes, both the income or expense and the "Repaid by" balance adjustment; the payment itself stores nothing new.
+
 ---
 
 ### 5.2 Savings Goals

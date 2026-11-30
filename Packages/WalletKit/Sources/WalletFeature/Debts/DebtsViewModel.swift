@@ -158,9 +158,9 @@ public final class DebtsViewModel: ObservableObject {
     /// count as neither income nor spending. Otherwise it is income or an expense.
     ///
     /// The record is written first: if it fails the payment is not recorded either, so the two
-    /// never disagree about what happened.
+    /// never disagree about what happened. `tagIDs` labels that record, as the record editor does.
     public func pay(_ progress: DebtProgress, amount: Decimal, account: Account?,
-                    categoryID: UUID?, date: Date = Date()) async throws {
+                    categoryID: UUID?, tagIDs: Set<UUID> = [], date: Date = Date()) async throws {
         try await mutate {
             var recordID: UUID?
             if let account {
@@ -180,6 +180,7 @@ public final class DebtsViewModel: ObservableObject {
                     draft.note = "Debt settlement"
                 }
                 draft.payee = debt.person
+                draft.tagIDs = tagIDs
                 let id = UUID()
                 try await recordUseCases.create(id: id, draft: draft)
                 recordID = id

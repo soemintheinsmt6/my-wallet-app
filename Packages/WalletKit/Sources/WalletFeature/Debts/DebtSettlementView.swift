@@ -10,6 +10,7 @@ struct DebtSettlementView: View {
     @State private var createsRecord = true
     @State private var accountID: UUID?
     @State private var categoryID: UUID?
+    @State private var tagIDs: Set<UUID> = []
     @State private var errorMessage: String?
     @State private var screen: Screen?
     @State private var didLoad = false
@@ -17,7 +18,7 @@ struct DebtSettlementView: View {
     @Environment(\.dismiss) private var dismiss
 
     private enum Field: Hashable { case amount }
-    private enum Screen: Hashable { case account, category }
+    private enum Screen: Hashable { case account, category, label }
 
     /// Only accounts in the debt's own currency, so the ledger record cannot misstate the amount.
     private var accounts: [Account] {
@@ -33,6 +34,8 @@ struct DebtSettlementView: View {
     }
 
     private var currency: String { progress.debt.currencyCode }
+    /// The record's label, shown in its color as the record editor shows it.
+    private var label: WalletTag? { viewModel.records.tags.first { tagIDs.contains($0.id) } }
     /// Money in for a debt owed to the user, out for one they owe: the record it can create.
     private var kind: RecordKind { progress.debt.direction.settlementKind }
     /// Income and expenses need a category; an adjustment, for a debt whose money moved, has none.
@@ -79,6 +82,8 @@ struct DebtSettlementView: View {
                     RecordCategoryPicker(viewModel: viewModel.records, kind: kind, selection: $categoryID) {
                         self.screen = nil
                     }
+                case .label:
+                    RecordTagPicker(viewModel: viewModel.records, selection: $tagIDs) { self.screen = nil }
                 }
             }
             .disabled(viewModel.isSaving)
@@ -159,7 +164,7 @@ struct DebtSettlementView: View {
     }
 
     /// The switch and the record it creates. Every row leads with a tile: the switch's own, the
-    /// record editor's wallet, and the chosen category's.
+    /// record editor's wallet, the chosen category's, and the chosen label's.
     @ViewBuilder private var ledgerSection: some View {
         WalletEditorSectionHeader(title: "Ledger") { focusedField = nil }
         RecordFormRow(symbol: "doc.text.fill", color: .blue, filledIcon: true, showsDivider: createsRecord) {
@@ -175,18 +180,22 @@ struct DebtSettlementView: View {
                 .frame(minHeight: 44)
             } else {
                 // A balance adjustment has no category, so a debt whose money moved asks for none.
-                RecordFormRow(symbol: WalletSymbols.walletFill, color: .blue, filledIcon: true,
-                              showsDivider: !progress.debt.movedMoney) {
+                RecordFormRow(symbol: WalletSymbols.walletFill, color: .blue, filledIcon: true) {
                     WalletEditorNavigationButton(title: "Account", value: account?.name) { open(.account) }
                 }
                 if !progress.debt.movedMoney {
                     RecordFormRow(symbol: "questionmark", category: viewModel.records.category(categoryID),
-                                  categoryTile: true, showsDivider: false) {
+                                  categoryTile: true) {
                         WalletEditorNavigationButton(title: "Category",
                                                      value: categoryID == nil ? "Choose" : viewModel.records.categoryName(categoryID)) {
                             open(.category)
                         }
                     }
+                }
+                // Takes the chosen label's color and filled icon, as the record editor's row does.
+                RecordFormRow(symbol: label == nil ? "tag" : "tag.fill", color: label?.color.tint ?? .gray,
+                              showsDivider: false) {
+                    WalletEditorNavigationButton(title: "Label", value: label?.name) { open(.label) }
                 }
             }
         }
@@ -216,7 +225,8 @@ struct DebtSettlementView: View {
             do {
                 try await viewModel.pay(progress, amount: value,
                                         account: createsRecord ? account : nil,
-                                        categoryID: createsRecord ? categoryID : nil, date: date)
+                                        categoryID: createsRecord ? categoryID : nil,
+                                        tagIDs: createsRecord ? tagIDs : [], date: date)
                 dismiss()
             } catch { errorMessage = error.localizedDescription }
         }
