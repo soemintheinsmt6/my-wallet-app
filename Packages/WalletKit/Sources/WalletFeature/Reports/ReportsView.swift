@@ -62,7 +62,7 @@ struct ReportsView: View {
     }
 
     private var subtitle: String {
-        "\(interval.start.formatted(date: .abbreviated, time: .omitted)) - \(interval.end.addingTimeInterval(-1).formatted(date: .abbreviated, time: .omitted))"
+        "\(interval.start.formatted(date: .abbreviated, time: .omitted)) – \(interval.end.addingTimeInterval(-1).formatted(date: .abbreviated, time: .omitted))"
     }
 
     private var selectedAccount: Account? { records.account(accountID) }
@@ -191,11 +191,9 @@ struct ReportsView: View {
         }
     }
 
-    /// The comparison in words, for the PDF.
-    private func changeDescription(_ change: Double?) -> String {
-        guard let change else { return "no spending in the previous period" }
+    /// The comparison in words, for the PDF's spending card.
+    private func changeDescription(_ change: Double) -> String {
         let percent = abs(change).formatted(.percent.precision(.fractionLength(0)))
-        if abs(change) < 0.005 { return "about the same" }
         return change > 0 ? "\(percent) more" : "\(percent) less"
     }
 
@@ -316,39 +314,84 @@ struct ReportsView: View {
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
                 let url = directory.appendingPathComponent("Wallet-Report-\(UUID().uuidString).pdf")
                 try data.write(to: url, options: .atomic)
-                exportDescription = "\(report.title) · \(report.subtitle)"
+                exportDescription = "\(report.kind) · \(report.title) · \(report.subtitle)"
                 shareURL = url
             } catch { self.error = error.localizedDescription }
             isExporting = false
         }
     }
 
-    /// The exported document. The on-screen report renders from the same data directly, so this
-    /// stays purely the PDF's line-based representation.
+    /// The exported document. The on-screen report renders from the same data directly; this is
+    /// the same figures, already formatted, for the PDF to lay out.
     private var report: FinancialReport {
         if let account = selectedAccount, let statement {
             func value(_ amount: Decimal) -> String { money(amount, account.currencyCode) }
-            return FinancialReport(title: "\(account.name) Statement", subtitle: subtitle, sections: [
-                .init(title: "Balances", lines: ["Opening: \(value(statement.openingBalance))", "Closing: \(value(statement.closingBalance))"]),
-                .init(title: "Transactions", lines: statement.entries.isEmpty ? ["No records in this period."] : statement.entries.map {
-                    "\($0.record.draft.date.formatted(date: .abbreviated, time: .shortened)) | \($0.record.draft.kind.title) | \(records.categoryName($0.record.draft.categoryID))\nChange: \(value($0.change)) | Balance: \(value($0.balance))\n\($0.record.draft.payee) \($0.record.draft.note)"
-                }),
-                .init(title: "Method", lines: ["Balances are reconstructed from opening balances and records, including dated balance adjustments. Transfers use this account's currency."])
+            func signed(_ amount: Decimal) -> String { amount > 0 ? "+\(value(amount))" : value(amount) }
+            func tone(_ amount: Decimal) -> FinancialReport.Tone { amount > 0 ? .positive : amount < 0 ? .negative : .neutral }
+            let change = statement.closingBalance - statement.openingBalance
+            let entries: [FinancialReport.Item] = statement.entries.isEmpty
+                ? [.note("No records in this period.")]
+                : statement.entries.map { entry in
+                    let draft = entry.record.draft
+                    let note = [draft.payee, draft.note].filter { !$0.isEmpty }.joined(separator: " · ")
+                    return .row(.init(title: records.categoryName(draft.categoryID), value: signed(entry.change),
+                                      tone: tone(entry.change), color: records.category(draft.categoryID)?.colorToken,
+                                      detail: "\(draft.date.formatted(date: .abbreviated, time: .shortened)) · \(draft.kind.title)",
+                                      trailing: "Balance \(value(entry.balance))", note: note.isEmpty ? nil : note))
+                }
+            return FinancialReport(title: account.name, subtitle: "\(subtitle) · \(account.currencyCode)",
+                                   kind: "Account statement", sections: [
+                .init(title: "Balances", items: [.metrics([
+                    .init(label: "Opening", value: value(statement.openingBalance)),
+                    .init(label: "Closing", value: value(statement.closingBalance)),
+                    .init(label: "Change", value: signed(change), caption: "\(statement.entries.count) records", tone: tone(change))
+                ])]),
+                .init(title: "Transactions", items: entries),
+                .init(title: "About this statement", items: [.note(
+                    "Balances are reconstructed from opening balances and records, including dated balance adjustments. "
+                        + "Transfers use this account's currency.")])
             ])
         }
         let result = statistics
+        let pace = self.pace
         func value(_ amount: Decimal) -> String { money(amount, currency) }
-        func lines(_ totals: [CategoryTotal]) -> [String] {
-            totals.isEmpty ? ["No activity in this period."] : totals.map { "\(records.categoryName($0.categoryID)): \(value($0.amount))" }
+        func rows(_ totals: [CategoryTotal]) -> [FinancialReport.Row] {
+            let total = totals.reduce(Decimal.zero) { $0 + $1.amount }
+            return totals.map {
+                let share = total > 0 ? ($0.amount / total).doubleValue : 0
+                return .init(title: records.categoryName($0.categoryID), value: value($0.amount),
+                             color: records.category($0.categoryID)?.colorToken, share: share,
+                             trailing: share > 0 && share < 0.005 ? "<1%" : share.formatted(.percent.precision(.fractionLength(0))))
+            }
         }
-        return FinancialReport(title: "Financial Summary - \(currency)", subtitle: subtitle, sections: [
-            .init(title: "Summary", lines: ["Income: \(value(result.income))", "Expenses: \(value(result.expenses))", "Net: \(value(result.net))",
-                                            "Spent per day: \(value(pace.dailyAverage))",
-                                            "Spending \(comparisonLabel): \(changeDescription(pace.change))"]),
-            .init(title: "Top Spending Categories", lines: lines(Array(result.expensesByCategory.prefix(5)))),
-            .init(title: "Expense Breakdown", lines: lines(result.expensesByCategory)),
-            .init(title: "Income Breakdown", lines: lines(result.incomeByCategory)),
-            .init(title: "Method", lines: ["Transfers, unlinked activity and accounts excluded from stats are omitted. Currency totals are kept separate."])
+        func breakdown(_ totals: [CategoryTotal]) -> [FinancialReport.Item] {
+            let rows = rows(totals)
+            return rows.isEmpty ? [.note("No activity in this period.")] : [.proportions(rows)] + rows.map(FinancialReport.Item.row)
+        }
+        let comparison: FinancialReport.Metric = switch pace.change {
+        case nil: .init(label: "Spending", value: "—", caption: "Nothing spent in the previous \(comparisonUnit)")
+        case let change? where abs(change) < 0.005: .init(label: "Spending", value: "About the same", caption: comparisonLabel)
+        case let change?: .init(label: "Spending", value: changeDescription(change),
+                                caption: comparisonLabel, tone: change > 0 ? .negative : .positive)
+        }
+        return FinancialReport(title: period == .custom ? "Custom period" : periodTitle, subtitle: "\(subtitle) · \(currency)",
+                               kind: "Financial summary", sections: [
+            .init(title: "Summary", items: [
+                .metrics([
+                    .init(label: "Income", value: value(result.income), tone: .positive),
+                    .init(label: "Expenses", value: value(result.expenses), tone: .negative),
+                    .init(label: "Net", value: value(result.net), tone: result.net < 0 ? .negative : .positive)
+                ]),
+                .metrics([
+                    .init(label: "Spent per day", value: value(pace.dailyAverage),
+                          caption: pace.inProgress ? "So far this \(comparisonUnit)" : "Average over the \(comparisonUnit)"),
+                    comparison
+                ])
+            ]),
+            .init(title: "Expense Breakdown", items: breakdown(result.expensesByCategory)),
+            .init(title: "Income Breakdown", items: breakdown(result.incomeByCategory)),
+            .init(title: "About this report", items: [.note(
+                "Transfers, unlinked activity and accounts excluded from stats are omitted. Currency totals are kept separate.")])
         ])
     }
 

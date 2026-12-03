@@ -26,17 +26,39 @@ struct ReportTests {
     }
 
     @Test func pdfPaginatesLongReportsAndPreservesText() throws {
-        let report = FinancialReport(title: "Monthly Financial Summary", subtitle: "January 2024 - USD", sections: [
-            .init(title: "Summary", lines: ["Income: $4,000.00", "Expenses: $1,234.56", "Net: $2,765.44"]),
-            .init(title: "Category Breakdown", lines: (1...70).map { "Category \($0): Food, household and transport - $12.34" }),
-            .init(title: "Long note", lines: [String(repeating: "Long receipt note with cafe and travel details. ", count: 60)]),
+        let colors = CategoryColor.allCases
+        // Shares fall off like real spending, so the QA render shows varied bars.
+        let weights = (1...70).map { 1 / Double($0) }
+        let categories: [FinancialReport.Row] = (1...70).map {
+            let share = weights[$0 - 1] / weights.reduce(0, +)
+            return .init(title: "Category \($0): Food, household and transport", value: "$12.34", color: colors[$0 % colors.count],
+                         share: share, trailing: share.formatted(.percent.precision(.fractionLength(0))))
+        }
+        let report = FinancialReport(title: "Financial Summary", subtitle: "Jan 1, 2024 – Jan 31, 2024 · USD", kind: "Financial summary", sections: [
+            .init(title: "Summary", items: [.metrics([
+                .init(label: "Income", value: "$4,000.00", tone: .positive),
+                .init(label: "Expenses", value: "$1,234.56", tone: .negative),
+                .init(label: "Net", value: "$2,765.44", tone: .positive)
+            ]), .metrics([
+                .init(label: "Spent per day", value: "$39.82", caption: "Average over the month"),
+                .init(label: "Spending", value: "12% less", caption: "vs last month", tone: .positive)
+            ])]),
+            .init(title: "Expense Breakdown", items: [.proportions(categories)] + categories.map(FinancialReport.Item.row)),
+            .init(title: "Transactions", items: [.row(.init(title: "Groceries", value: "-$8.00", tone: .negative, color: .food,
+                                                            detail: "Jan 3, 2024 at 9:41 AM · Expense", trailing: "Balance $110.00",
+                                                            note: String(repeating: "Long receipt note with cafe and travel details. ", count: 60)))]),
             .init(title: "Final Balance", lines: ["Closing balance: $9,876.54"])
         ])
         let data = try ReportPDF.data(for: report)
         let pdf = try #require(PDFDocument(data: data))
         #expect(pdf.pageCount >= 3)
-        #expect(pdf.string?.contains("Closing balance: $9,876.54") == true)
-        #expect(pdf.string?.contains("Category 70") == true)
+        let text = try #require(pdf.string)
+        #expect(text.contains("Closing balance: $9,876.54"))
+        #expect(text.contains("Category 70"))
+        #expect(text.contains("Page \(pdf.pageCount) of \(pdf.pageCount)"))
+        // The long note wraps onto later lines rather than being clipped. Extracted text breaks
+        // lines between words, so count a single word.
+        #expect(text.components(separatedBy: "travel").count == 61)
         // An opt-in QA path exports the exact renderer output for visual inspection.
         if let path = ProcessInfo.processInfo.environment["WALLET_REPORT_QA_PATH"] {
             try data.write(to: URL(fileURLWithPath: path))

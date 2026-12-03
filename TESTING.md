@@ -1177,3 +1177,14 @@ Manual checks:
 
 1. Add an expense under Bar & Café and confirm Mark as Drinking Day appears, switched off.
 2. Add one under Groceries and confirm no switch.
+
+## Report PDF Design (2026-12-03)
+
+The report PDF was redesigned: a colored title band, tinted summary cards, category rows with color dots, share bars and percentages under a stacked share bar, statement rows with signed green/red changes and running balances, and "Page X of N" footers. `FinancialReport` now carries structured items instead of plain lines. **465 tests across 67 suites passed**; the PDF test now builds cards and rows and checks the page footer and that a long note survives wrapping in full. Unsigned iOS Simulator, macOS and watchOS builds passed, and SwiftLint reports no new warnings. The sample report was rendered with `WALLET_REPORT_QA_PATH` and checked page by page; an export from the app has not been seen yet.
+
+Manual checks:
+
+1. Open Planning › Reports, prepare a monthly summary PDF and confirm the band shows the month, the cards match the screen and the category percentages add up to about 100%.
+2. Pick a month with less spending than the previous one and confirm the Spending card is green and says "less"; with more, red and "more".
+3. Prepare a statement PDF for an account and confirm changes are signed and colored, balances run in order, and long notes wrap without clipping.
+4. Prepare a report long enough for several pages and confirm the slim header and "Page X of N" footer on each.

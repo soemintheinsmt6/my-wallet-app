@@ -39,16 +39,71 @@ public struct AccountStatement: Sendable {
     }
 }
 
+/// A report as the PDF lays it out: already formatted text, grouped into sections of figures,
+/// rows and notes, so the renderer only decides how things look.
 public struct FinancialReport: Sendable {
     public let title: String
     public let subtitle: String
+    /// A short label above the title, such as "Financial summary" or "Account statement".
+    public let kind: String
     public let sections: [Section]
+
+    /// How a figure reads: money in, money out, or neither.
+    public enum Tone: Sendable { case neutral, positive, negative }
+
+    /// A headline figure, shown as a card.
+    public struct Metric: Sendable {
+        public let label: String
+        public let value: String
+        public let caption: String?
+        public let tone: Tone
+        public init(label: String, value: String, caption: String? = nil, tone: Tone = .neutral) {
+            self.label = label; self.value = value; self.caption = caption; self.tone = tone
+        }
+    }
+
+    /// One line of a table: a category total or a statement entry.
+    public struct Row: Sendable {
+        public let title: String
+        public let value: String
+        public let tone: Tone
+        /// The category's color, drawn as a dot and on the share bar.
+        public let color: CategoryColor?
+        /// The row's part of the whole, 0...1, drawn as a bar.
+        public let share: Double?
+        /// One muted line under the title, used when there is no share bar.
+        public let detail: String?
+        /// Muted text under the value, such as a percentage or running balance.
+        public let trailing: String?
+        /// Free text such as a payee and note, wrapped in full.
+        public let note: String?
+        public init(title: String, value: String, tone: Tone = .neutral, color: CategoryColor? = nil, share: Double? = nil,
+                    detail: String? = nil, trailing: String? = nil, note: String? = nil) {
+            self.title = title; self.value = value; self.tone = tone; self.color = color; self.share = share
+            self.detail = detail; self.trailing = trailing; self.note = note
+        }
+    }
+
+    public enum Item: Sendable {
+        /// Cards laid out side by side, up to three a line.
+        case metrics([Metric])
+        /// One stacked bar of the rows' shares, with no text of its own.
+        case proportions([Row])
+        case row(Row)
+        case paragraph(String)
+        /// Small muted text, for methods and empty states.
+        case note(String)
+    }
+
     public struct Section: Sendable {
         public let title: String
-        public let lines: [String]
-        public init(title: String, lines: [String]) { self.title = title; self.lines = lines }
+        public let items: [Item]
+        public init(title: String, items: [Item]) { self.title = title; self.items = items }
+        /// A section of plain paragraphs.
+        public init(title: String, lines: [String]) { self.init(title: title, items: lines.map(Item.paragraph)) }
     }
-    public init(title: String, subtitle: String, sections: [Section]) {
-        self.title = title; self.subtitle = subtitle; self.sections = sections
+
+    public init(title: String, subtitle: String, kind: String = "Financial report", sections: [Section]) {
+        self.title = title; self.subtitle = subtitle; self.kind = kind; self.sections = sections
     }
 }
