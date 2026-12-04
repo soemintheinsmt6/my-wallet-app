@@ -13,6 +13,7 @@ public struct LearningDaysView: View {
     @SceneStorage("learningDays.scope") private var scope = Scope.month
     @State private var editing: DayKey?
     @State private var courseEditor: LearningCourseEditorRoute?
+    @State private var showingCourses = false
 
     public init(viewModel: LearningDaysViewModel) { self.viewModel = viewModel }
 
@@ -39,16 +40,12 @@ public struct LearningDaysView: View {
         .listStyle(.plain)
         .navigationTitle("Learning Days")
         .toolbar {
-            ToolbarItemGroup {
-                NavigationLink {
-                    LearningCoursesView(viewModel: viewModel)
-                } label: {
-                    Label("Courses", systemImage: "books.vertical")
-                }
-                Button { editing = viewModel.today } label: {
-                    Label("Mark Today", systemImage: "plus")
-                }
+            ToolbarItem {
+                Button { editing = viewModel.today } label: { Label("Mark Today", systemImage: "plus") }
             }
+        }
+        .navigationDestination(isPresented: $showingCourses) {
+            LearningCoursesView(viewModel: viewModel)
         }
         .sheet(item: $editing) { day in
             LearningDayEditorView(viewModel: viewModel, day: day, existing: viewModel.days[day])
@@ -175,7 +172,7 @@ public struct LearningDaysView: View {
     @ViewBuilder private var coursesSection: some View {
         let ongoing = viewModel.ongoingCourses
         let finishedCount = viewModel.finishedCourses.count
-        Section("Ongoing Courses") {
+        Section {
             ForEach(ongoing) { course in
                 Button { courseEditor = LearningCourseEditorRoute(course: course) } label: {
                     LearningCourseRow(course: course,
@@ -192,45 +189,34 @@ public struct LearningDaysView: View {
                     .tint(.green)
                 }
             }
-            Button {
-                courseEditor = LearningCourseEditorRoute()
-            } label: {
-                HStack(spacing: WalletMetrics.medium) {
-                    WalletIconTile(symbol: "plus", color: Self.tint)
-                    VStack(alignment: .leading, spacing: WalletMetrics.hair) {
-                        Text("Add Course")
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(Self.tint)
-                        if ongoing.isEmpty {
-                            Text("Track multiple ongoing courses and mark each day's progress")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    Spacer(minLength: WalletMetrics.small)
-                    WalletDisclosure()
-                }
-                .frame(minHeight: WalletMetrics.touchTarget)
-                .walletListRowPadding(WalletMetrics.hair)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            if !viewModel.courses.isEmpty {
-                NavigationLink {
-                    LearningCoursesView(viewModel: viewModel)
+            if ongoing.isEmpty {
+                Button {
+                    courseEditor = LearningCourseEditorRoute()
                 } label: {
                     HStack(spacing: WalletMetrics.medium) {
-                        WalletIconTile(symbol: "books.vertical", color: Self.tint)
+                        WalletIconTile(symbol: "plus", color: Self.tint)
                         VStack(alignment: .leading, spacing: WalletMetrics.hair) {
-                            Text("All Courses").font(.body.weight(.medium))
-                            Text(coursesCountSummary(ongoing: ongoing.count, finished: finishedCount))
-                                .font(.caption).foregroundStyle(.secondary)
+                            Text("Add Course")
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(Self.tint)
+                            Text(finishedCount == 0
+                                 ? "Track ongoing courses and mark each day's progress"
+                                 : "\(finishedCount == 1 ? "1 course" : "\(finishedCount) courses") finished · Add another ongoing course")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
                         Spacer(minLength: WalletMetrics.small)
                     }
                     .frame(minHeight: WalletMetrics.touchTarget)
                     .walletListRowPadding(WalletMetrics.hair)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+            }
+        } header: {
+            WalletSectionHeader(title: "Ongoing Courses",
+                                actionTitle: viewModel.courses.isEmpty ? nil : "All courses") {
+                showingCourses = true
             }
         }
     }
@@ -242,13 +228,6 @@ public struct LearningDaysView: View {
         case .pastYear: "Past Year"
         case .year(let year): String(year)
         }
-    }
-
-    private func coursesCountSummary(ongoing: Int, finished: Int) -> String {
-        if finished == 0 {
-            return ongoing == 1 ? "1 ongoing" : "\(ongoing) ongoing"
-        }
-        return "\(ongoing) ongoing · \(finished) finished"
     }
 
     private func describe(_ cell: LearningHeatmap.Cell) -> String {
