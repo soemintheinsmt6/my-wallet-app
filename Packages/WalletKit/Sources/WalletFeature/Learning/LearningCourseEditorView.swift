@@ -8,9 +8,9 @@ struct LearningCourseEditorRoute: Identifiable {
     var course: LearningCourse?
 }
 
-/// Polished create/edit sheet for a learning course in the app's signature editor layout:
-/// a large icon tile and centered title input on top, a status section with optional completion
-/// date, study stats and quick Finish/Reopen action when editing, and a pinned bottom capsule button.
+/// Create or edit a learning course: a prominent icon tile and large editable course title at the
+/// top, clean Details rows below, and row-styled Actions when editing — confirmed from the toolbar
+/// with no extra labels or competing pill buttons.
 struct LearningCourseEditorView: View {
     private enum StatusChoice: String, CaseIterable {
         case ongoing = "Ongoing"
@@ -82,8 +82,8 @@ struct LearningCourseEditorView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    heroNameSection
-                    statusAndStatsSection
+                    titleHeader
+                    detailsSection
                     if let errorMessage {
                         Text(errorMessage)
                             .foregroundStyle(.red)
@@ -91,11 +91,8 @@ struct LearningCourseEditorView: View {
                             .padding(20)
                             .accessibilityLabel("Error: \(errorMessage)")
                     }
-                    if liveCourse != nil {
-                        WalletEditorDeleteButton(title: "Delete Course") {
-                            isNameFocused = false
-                            confirmingDelete = true
-                        }
+                    if let liveCourse {
+                        actionsSection(for: liveCourse)
                     }
                 }
                 .background {
@@ -111,18 +108,15 @@ struct LearningCourseEditorView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                WalletEditorBottomButton(
-                    title: course == nil ? "Add Course" : "Save",
-                    isBusy: isBusy,
-                    isEnabled: canSave
-                ) {
-                    Task { await save() }
-                }
-            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }.disabled(isBusy)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button { Task { await save() } } label: {
+                        if isBusy { ProgressView() } else { Text(course == nil ? "Add" : "Save") }
+                    }
+                    .disabled(!canSave)
                 }
             }
             .confirmationDialog("Delete Course?", isPresented: $confirmingDelete, titleVisibility: .visible) {
@@ -135,6 +129,14 @@ struct LearningCourseEditorView: View {
                      + "Mark as Finished instead if you want to keep your study history.")
             }
             .interactiveDismissDisabled(isBusy)
+            .onChange(of: name) { _, updated in
+                guard updated.contains("\n") else { return }
+                name = updated.replacingOccurrences(of: "\n", with: " ")
+                isNameFocused = false
+                if course == nil, canSave {
+                    Task { await save() }
+                }
+            }
             .task {
                 guard course == nil else { return }
                 await Task.yield()
@@ -142,77 +144,48 @@ struct LearningCourseEditorView: View {
             }
         }
         #if os(macOS)
-        .frame(minWidth: 440, minHeight: 460)
+        .frame(minWidth: 440, minHeight: 420)
         #endif
     }
 
-    private var heroNameSection: some View {
+    private var titleHeader: some View {
         VStack(spacing: WalletMetrics.medium) {
             WalletIconTile(symbol: isFinishedChoice ? "checkmark.circle.fill" : "graduationcap",
                            color: accentTint,
                            large: true)
                 .animation(.snappy(duration: 0.2), value: isFinishedChoice)
 
-            VStack(spacing: WalletMetrics.tight) {
-                Text("Course name")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
+            TextField("Course name", text: $name, axis: .vertical)
+                .lineLimit(1...3)
+                .font(.title.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .textFieldStyle(.plain)
+                .submitLabel(.done)
+                .focused($isNameFocused)
+                .accessibilityLabel("Course name")
 
-                TextField("e.g. Swift Concurrency", text: $name)
-                    .font(.title2.weight(.semibold))
+            if let validationHint {
+                Text(validationHint)
+                    .font(.caption)
+                    .foregroundStyle(.red)
                     .multilineTextAlignment(.center)
-                    .textFieldStyle(.plain)
-                    .submitLabel(.done)
-                    .focused($isNameFocused)
-                    .onSubmit {
-                        if canSave { Task { await save() } }
-                    }
-                    .accessibilityLabel("Course name")
-
-                if let validationHint {
-                    Text(validationHint)
-                        .font(.caption)
-                        .foregroundStyle(.red)
-                        .multilineTextAlignment(.center)
-                        .padding(.top, WalletMetrics.hair)
-                }
-            }
-
-            if let liveCourse {
-                quickStatusButton(for: liveCourse)
-                    .padding(.top, WalletMetrics.hair)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 20)
+        .padding(.horizontal, WalletMetrics.xLarge)
+        .padding(.vertical, WalletMetrics.xLarge)
     }
 
-    @ViewBuilder private func quickStatusButton(for liveCourse: LearningCourse) -> some View {
-        if liveCourse.isFinished {
-            WalletActionButton(title: "Reopen as Ongoing",
-                               symbol: "arrow.uturn.backward.circle.fill",
-                               tint: LearningDaysView.tint) {
-                Task { await applyQuickStatus(finished: false) }
-            }
-        } else {
-            WalletActionButton(title: "Mark as Finished",
-                               symbol: "checkmark.circle.fill",
-                               tint: .green) {
-                Task { await applyQuickStatus(finished: true) }
-            }
-        }
-    }
+    @ViewBuilder private var detailsSection: some View {
+        let isEditing = course != nil
+        let hasLastStudied = progress?.lastStudied != nil
 
-    @ViewBuilder private var statusAndStatsSection: some View {
-        WalletEditorSectionHeader(title: course == nil ? "Status" : "Details") { isNameFocused = false }
+        WalletEditorSectionHeader(title: "Details") { isNameFocused = false }
 
-        let showsDividerAfterStatus = isFinishedChoice || course != nil
-        RecordFormRow(symbol: isFinishedChoice ? "checkmark.circle.fill" : "book.fill",
+        RecordFormRow(symbol: isFinishedChoice ? "flag.checkered" : "book.fill",
                       color: accentTint,
                       filledIcon: true,
-                      showsDivider: showsDividerAfterStatus) {
+                      showsDivider: isFinishedChoice || isEditing) {
             WalletMenuPicker("Status", selection: $status.animation(.snappy), value: status.rawValue) {
                 ForEach(StatusChoice.allCases, id: \.self) { choice in
                     Text(choice.rawValue).tag(choice)
@@ -222,13 +195,12 @@ struct LearningCourseEditorView: View {
 
         if isFinishedChoice {
             RecordFormRow(symbol: "calendar.badge.checkmark", color: .green, filledIcon: true,
-                          showsDivider: course != nil) {
+                          showsDivider: isEditing) {
                 DatePicker("Finished on", selection: $completedDate, in: ...todayDate, displayedComponents: .date)
             }
         }
 
-        if course != nil {
-            let hasLastStudied = progress?.lastStudied != nil
+        if isEditing {
             RecordFormRow(symbol: "calendar", showsDivider: hasLastStudied) {
                 Text("Days studied")
                 Spacer()
@@ -252,6 +224,35 @@ struct LearningCourseEditorView: View {
         WalletEditorCaption(captionText)
     }
 
+    @ViewBuilder private func actionsSection(for liveCourse: LearningCourse) -> some View {
+        WalletEditorSectionHeader(title: "Actions") { isNameFocused = false }
+
+        if liveCourse.isFinished {
+            Button { Task { await applyQuickStatus(finished: false) } } label: {
+                RecordFormRow(symbol: "arrow.uturn.backward.circle", color: LearningDaysView.tint) {
+                    Text("Reopen as Ongoing").foregroundStyle(LearningDaysView.tint)
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else {
+            Button { Task { await applyQuickStatus(finished: true) } } label: {
+                RecordFormRow(symbol: "checkmark.circle", color: .green) {
+                    Text("Mark as Finished").foregroundStyle(.green)
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+
+        WalletEditorDeleteButton(title: "Delete Course") {
+            isNameFocused = false
+            confirmingDelete = true
+        }
+    }
+
     private var captionText: String {
         if course == nil {
             return isFinishedChoice
@@ -259,7 +260,7 @@ struct LearningCourseEditorView: View {
                 : "Ongoing courses appear on Learning Days so you can mark which ones you work on each day."
         }
         return isFinishedChoice
-            ? "Past learning days keep showing this course. Switch Status back to Ongoing anytime to continue."
+            ? "Past learning days keep showing this course. Reopen it anytime if you continue studying."
             : "Mark as Finished once you complete this course. All past study days stay in your history."
     }
 
