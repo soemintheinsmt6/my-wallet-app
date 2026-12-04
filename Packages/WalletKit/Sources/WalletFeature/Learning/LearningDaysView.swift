@@ -12,9 +12,7 @@ public struct LearningDaysView: View {
     @Environment(\.scenePhase) private var scenePhase
     @SceneStorage("learningDays.scope") private var scope = Scope.month
     @State private var editing: DayKey?
-    @State private var editingCourse: LearningCourse?
-    @State private var isAddingCourse = false
-    @State private var newCourseName = ""
+    @State private var courseEditor: LearningCourseEditorRoute?
 
     public init(viewModel: LearningDaysViewModel) { self.viewModel = viewModel }
 
@@ -55,15 +53,8 @@ public struct LearningDaysView: View {
         .sheet(item: $editing) { day in
             LearningDayEditorView(viewModel: viewModel, day: day, existing: viewModel.days[day])
         }
-        .sheet(item: $editingCourse) { course in
-            LearningCourseDetailSheet(viewModel: viewModel, course: course)
-        }
-        .alert("Add Course", isPresented: $isAddingCourse) {
-            TextField("Course name", text: $newCourseName)
-            Button("Add") { addCourse() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Adds an ongoing course you can mark on each day you study it.")
+        .sheet(item: $courseEditor) { route in
+            LearningCourseEditorView(viewModel: viewModel, course: route.course)
         }
         .alert("Unable to Update Learning Days", isPresented: Binding(
             get: { viewModel.errorMessage != nil }, set: { if !$0 { viewModel.errorMessage = nil } }
@@ -186,7 +177,7 @@ public struct LearningDaysView: View {
         let finishedCount = viewModel.finishedCourses.count
         Section("Ongoing Courses") {
             ForEach(ongoing) { course in
-                Button { editingCourse = course } label: {
+                Button { courseEditor = LearningCourseEditorRoute(course: course) } label: {
                     LearningCourseRow(course: course,
                                       progress: viewModel.courseProgress[course.id],
                                       calendar: viewModel.calendar)
@@ -201,26 +192,29 @@ public struct LearningDaysView: View {
                     .tint(.green)
                 }
             }
-            if ongoing.isEmpty {
-                Button {
-                    newCourseName = ""
-                    isAddingCourse = true
-                } label: {
-                    HStack(spacing: WalletMetrics.medium) {
-                        WalletIconTile(symbol: "plus", color: Self.tint)
-                        VStack(alignment: .leading, spacing: WalletMetrics.hair) {
-                            Text("Add Ongoing Course").font(.body.weight(.medium)).foregroundStyle(Self.tint)
-                            Text("Track multiple courses and mark which ones you do each day")
-                                .font(.caption).foregroundStyle(.secondary)
+            Button {
+                courseEditor = LearningCourseEditorRoute()
+            } label: {
+                HStack(spacing: WalletMetrics.medium) {
+                    WalletIconTile(symbol: "plus", color: Self.tint)
+                    VStack(alignment: .leading, spacing: WalletMetrics.hair) {
+                        Text("Add Course")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(Self.tint)
+                        if ongoing.isEmpty {
+                            Text("Track multiple ongoing courses and mark each day's progress")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
-                        Spacer(minLength: WalletMetrics.small)
                     }
-                    .frame(minHeight: WalletMetrics.touchTarget)
-                    .walletListRowPadding(WalletMetrics.hair)
-                    .contentShape(Rectangle())
+                    Spacer(minLength: WalletMetrics.small)
+                    WalletDisclosure()
                 }
-                .buttonStyle(.plain)
+                .frame(minHeight: WalletMetrics.touchTarget)
+                .walletListRowPadding(WalletMetrics.hair)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             if !viewModel.courses.isEmpty {
                 NavigationLink {
                     LearningCoursesView(viewModel: viewModel)
@@ -273,14 +267,6 @@ public struct LearningDaysView: View {
         viewModel.days.values
             .filter { $0.day.isInMonth(of: viewModel.month) }
             .sorted { $0.day > $1.day }
-    }
-
-    private func addCourse() {
-        let name = newCourseName
-        Task {
-            do { try await viewModel.createCourse(name: name) }
-            catch { viewModel.errorMessage = error.localizedDescription }
-        }
     }
 
     private func finish(_ id: UUID) {

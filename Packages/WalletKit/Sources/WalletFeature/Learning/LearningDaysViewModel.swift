@@ -171,11 +171,19 @@ public final class LearningDaysViewModel: ObservableObject {
     }
 
     @discardableResult
-    public func createCourse(name: String) async throws -> LearningCourse {
-        let created = try await useCases.createCourse(name: name)
+    public func createCourse(name: String, completedDay: DayKey? = nil) async throws -> LearningCourse {
+        let created = try await useCases.createCourse(name: name, completedDay: completedDay, today: today)
         courses = LearningCourse.sorted(courses.filter { $0.id != created.id } + [created])
         await reload()
         return created
+    }
+
+    @discardableResult
+    public func updateCourse(id: UUID, name: String, completedDay: DayKey?) async throws -> LearningCourse {
+        let updated = try await useCases.updateCourse(id: id, name: name, completedDay: completedDay, today: today)
+        courses = LearningCourse.sorted(courses.filter { $0.id != id } + [updated])
+        await reload()
+        return updated
     }
 
     @discardableResult

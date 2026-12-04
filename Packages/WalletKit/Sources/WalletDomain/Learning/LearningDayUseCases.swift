@@ -38,7 +38,11 @@ public struct LearningDayUseCases {
     }
 
     @discardableResult
-    public func createCourse(name: String) async throws -> LearningCourse {
+    public func createCourse(name: String, completedDay: DayKey? = nil,
+                             today: DayKey = DayKey(Date())) async throws -> LearningCourse {
+        if let completedDay {
+            guard completedDay <= today else { throw LearningDayError.futureDay }
+        }
         let normalized = try validatedName(name)
         let existing = try await repository.fetchLearningCourses()
         let key = LearningCourse.nameKey(normalized)
@@ -47,7 +51,30 @@ public struct LearningDayUseCases {
         }
         try Task.checkCancellation()
         let now = Date()
-        let course = LearningCourse(name: normalized, completedDay: nil, createdAt: now, updatedAt: now)
+        let course = LearningCourse(name: normalized, completedDay: completedDay, createdAt: now, updatedAt: now)
+        try await repository.saveLearningCourse(course)
+        return course
+    }
+
+    @discardableResult
+    public func updateCourse(id: UUID, name: String, completedDay: DayKey?,
+                             today: DayKey = DayKey(Date())) async throws -> LearningCourse {
+        if let completedDay {
+            guard completedDay <= today else { throw LearningDayError.futureDay }
+        }
+        let normalized = try validatedName(name)
+        let existing = try await repository.fetchLearningCourses()
+        guard var course = existing.first(where: { $0.id == id }) else {
+            throw LearningDayError.courseNotFound
+        }
+        let key = LearningCourse.nameKey(normalized)
+        guard !existing.contains(where: { $0.id != id && LearningCourse.nameKey($0.name) == key }) else {
+            throw LearningDayError.duplicateCourseName
+        }
+        try Task.checkCancellation()
+        course.name = normalized
+        course.completedDay = completedDay
+        course.updatedAt = Date()
         try await repository.saveLearningCourse(course)
         return course
     }

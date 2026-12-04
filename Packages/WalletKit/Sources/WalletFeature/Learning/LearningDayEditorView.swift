@@ -198,43 +198,62 @@ struct LearningDayEditorView: View {
     }
 }
 
-/// Tick which courses were worked on for `day`, add a new ongoing course in place, or swipe right to
-/// mark a course completely finished on `day`.
+/// Tick which courses were worked on for `day`, type a new ongoing course in place without leaving
+/// the screen, or swipe right to mark a course completely finished on `day`.
 struct LearningDayCourseSelection: View {
     @ObservedObject var viewModel: LearningDaysViewModel
     let day: DayKey
     @Binding var selection: [UUID]
+    @Environment(\.dismiss) private var dismiss
     @State private var query = ""
-    @State private var isAdding = false
-    @State private var newName = ""
     @State private var errorMessage: String?
+    @FocusState private var fieldFocused: Bool
 
     private static let leadingColumn: CGFloat = 36
+    private static let pushDuration = Duration.milliseconds(400)
 
     private var trimmedQuery: String { LearningCourse.normalizedName(query) }
+    private var isFull: Bool { selection.count >= LearningDay.maximumCoursesPerDay }
+
+    private var existingMatch: LearningCourse? {
+        guard !trimmedQuery.isEmpty else { return nil }
+        let key = LearningCourse.nameKey(trimmedQuery)
+        return viewModel.courses.first { LearningCourse.nameKey($0.name) == key }
+    }
 
     var body: some View {
         List {
+            fieldRow.walletFirstRow(true)
+            if !trimmedQuery.isEmpty, existingMatch == nil {
+                inlineAddRow
+            }
             if trimmedQuery.isEmpty {
                 browseRows
             } else {
                 searchRows
+            }
+            if isFull {
+                WalletListFooter("A day can list up to \(LearningDay.maximumCoursesPerDay) courses.")
+                    .listRowSeparator(.hidden)
             }
         }
         .listStyle(.plain)
         .navigationTitle(selection.isEmpty ? "Courses" : "Courses (\(selection.count))")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search courses")
-        #else
-        .searchable(text: $query, prompt: "Search courses")
         #endif
-        .alert("Add Course", isPresented: $isAdding) {
-            TextField("Course name", text: $newName)
-            Button("Add") { add(newName) }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Adds an ongoing course and ticks it for this day.")
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done") { dismiss() }
+            }
+        }
+        .task {
+            await Task.yield()
+            #if os(iOS)
+            try? await Task.sleep(for: Self.pushDuration)
+            guard !Task.isCancelled else { return }
+            #endif
+            if viewModel.courses.isEmpty { fieldFocused = true }
         }
         .alert("Unable to Update Courses", isPresented: Binding(
             get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
@@ -243,47 +262,105 @@ struct LearningDayCourseSelection: View {
         } message: { Text(errorMessage ?? "") }
     }
 
-    @ViewBuilder private var browseRows: some View {
-        addRow(title: "Add Course") { newName = ""; isAdding = true }
-            .walletFirstRow(true)
+    private var fieldRow: some View {
+        HStack(spacing: WalletMetrics.medium) {
+            WalletIconTile(symbol: "graduationcap", color: LearningDaysView.tint)
+            TextField("Search or add a course", text: $query)
+                .textFieldStyle(.plain)
+                .submitLabel(.done)
+                .focused($fieldFocused)
+                .disabled(isFull)
+                .onSubmit { submitField() }
+                .accessibilityLabel("Course name")
+            if !query.isEmpty {
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.tertiary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Clear text")
+            }
+        }
+        .frame(minHeight: WalletMetrics.touchTarget)
+    }
 
+    private var inlineAddRow: some View {
+        let name = trimmedQuery
+        let tooLong = name.count > LearningCourse.maximumNameLength
+        return Button { add(name) } label: {
+            HStack(spacing: WalletMetrics.medium) {
+                Image(systemName: "plus.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(LearningDaysView.tint)
+                    .frame(width: Self.leadingColumn)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: WalletMetrics.hair) {
+                    Text("Add “\(name)”")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(LearningDaysView.tint)
+                        .lineLimit(1)
+                    if tooLong {
+                        Text("Keep it under \(LearningCourse.maximumNameLength) characters.")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    } else {
+                        Text("Adds to Ongoing Courses and ticks it for this day")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+            }
+            .frame(minHeight: WalletMetrics.touchTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(isFull || tooLong)
+    }
+
+    @ViewBuilder private var browseRows: some View {
         let ongoing = viewModel.ongoingCourses
-        ForEach(ongoing) { course in
-            courseTickRow(course)
+        if !ongoing.isEmpty {
+            sectionLabel("Ongoing")
+            ForEach(ongoing) { course in
+                courseTickRow(course)
+            }
         }
 
         let finished = viewModel.finishedCourses
         if !finished.isEmpty {
-            WalletListSectionHeader("Finished")
+            sectionLabel("Finished")
             ForEach(finished) { course in
                 courseTickRow(course)
             }
+        }
+
+        if ongoing.isEmpty && finished.isEmpty {
+            WalletListFooter("Type a course name above to add your first ongoing course and tick it for this day.")
+                .listRowSeparator(.hidden)
         }
     }
 
     @ViewBuilder private var searchRows: some View {
         let search = trimmedQuery
         let matches = viewModel.courses.filter { $0.name.localizedCaseInsensitiveContains(search) }
-        if !viewModel.courses.contains(where: { LearningCourse.nameKey($0.name) == LearningCourse.nameKey(search) }) {
-            addRow(title: "Add “\(search)”") { add(search) }
-                .walletFirstRow(true)
-        }
-        ForEach(matches) { course in
-            courseTickRow(course)
+        if !matches.isEmpty {
+            sectionLabel("Matching Courses")
+            ForEach(matches) { course in
+                courseTickRow(course)
+            }
         }
     }
 
-    private func addRow(title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: WalletMetrics.medium) {
-                WalletIconTile(symbol: "plus", color: LearningDaysView.tint)
-                Text(title).foregroundStyle(LearningDaysView.tint).lineLimit(1)
-                Spacer()
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+    private func sectionLabel(_ title: String) -> some View {
+        Text(title)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.top, WalletMetrics.medium)
+            .listRowSeparator(.hidden)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func courseTickRow(_ course: LearningCourse) -> some View {
@@ -335,26 +412,42 @@ struct LearningDayCourseSelection: View {
         }
     }
 
+    private func submitField() {
+        if trimmedQuery.isEmpty {
+            dismiss()
+        } else if let existingMatch {
+            if !selection.contains(existingMatch.id), !isFull {
+                withAnimation(.snappy(duration: 0.2)) { selection.append(existingMatch.id) }
+            }
+            query = ""
+        } else if trimmedQuery.count <= LearningCourse.maximumNameLength {
+            add(trimmedQuery)
+        }
+    }
+
     private func toggle(_ id: UUID) {
         if let index = selection.firstIndex(of: id) {
             selection.remove(at: index)
-        } else {
+        } else if !isFull {
             selection.append(id)
         }
     }
 
     private func add(_ name: String) {
+        guard !isFull else { return }
         Task {
             do {
                 let created = try await viewModel.createCourse(name: name)
-                if !selection.contains(created.id) { selection.append(created.id) }
+                withAnimation(.snappy(duration: 0.2)) {
+                    if !selection.contains(created.id) { selection.append(created.id) }
+                }
                 query = ""
             } catch { errorMessage = error.localizedDescription }
         }
     }
 
     private func finishOnThisDay(_ id: UUID) {
-        if !selection.contains(id) { selection.append(id) }
+        if !selection.contains(id), !isFull { selection.append(id) }
         Task {
             do { try await viewModel.finishCourse(id: id, on: day) }
             catch { errorMessage = error.localizedDescription }

@@ -240,5 +240,18 @@ struct LearningDayTests {
         _ = try await viewModel.reopenCourse(id: swiftUI.id)
         #expect(viewModel.ongoingCourses.count == 2)
         #expect(viewModel.finishedCourses.isEmpty)
+
+        // Editor supports creating an already-finished course and updating name + status atomically.
+        let archived = try await viewModel.createCourse(name: "Core Data Fundamentals", completedDay: day(1))
+        #expect(archived.isFinished)
+        #expect(archived.completedDay == day(1))
+        let updated = try await viewModel.updateCourse(id: english.id,
+                                                       name: "Advanced Business English",
+                                                       completedDay: day(3))
+        #expect(updated.name == "Advanced Business English")
+        #expect(updated.completedDay == day(3))
+        await #expect(throws: LearningDayError.duplicateCourseName) {
+            try await viewModel.updateCourse(id: english.id, name: "swiftui architecture", completedDay: nil)
+        }
     }
 }
