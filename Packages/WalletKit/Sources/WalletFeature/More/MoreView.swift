@@ -18,6 +18,7 @@ public struct MoreView: View {
     private let theme: ThemeViewModel?
     private let drinking: DrinkingDaysViewModel?
     private let workouts: WorkoutDaysViewModel?
+    private let learning: LearningDaysViewModel?
     private let appIcons: [WalletAppIcon]
     /// Passed through to the categories list so records can be dropped onto a category.
     private let refile: ((Set<UUID>, UUID) async -> Void)?
@@ -28,6 +29,7 @@ public struct MoreView: View {
                 currency: CurrencyViewModel? = nil, insights: InsightsViewModel? = nil,
                 theme: ThemeViewModel? = nil, drinking: DrinkingDaysViewModel? = nil,
                 workouts: WorkoutDaysViewModel? = nil,
+                learning: LearningDaysViewModel? = nil,
                 appIcons: [WalletAppIcon] = [],
                 refile: ((Set<UUID>, UUID) async -> Void)? = nil) {
         self.accounts = accounts
@@ -42,6 +44,7 @@ public struct MoreView: View {
         self.theme = theme
         self.drinking = drinking
         self.workouts = workouts
+        self.learning = learning
         self.appIcons = appIcons
         self.refile = refile
     }
@@ -74,7 +77,7 @@ public struct MoreView: View {
                     Text("Accounts hold balances. Categories and labels organize records.")
                 }
 
-                if drinking != nil || workouts != nil {
+                if drinking != nil || workouts != nil || learning != nil {
                     Section {
                         if let drinking {
                             NavigationLink {
@@ -88,6 +91,13 @@ public struct MoreView: View {
                                 WorkoutDaysView(viewModel: workouts)
                             } label: {
                                 WorkoutMoreRow(viewModel: workouts)
+                            }
+                        }
+                        if let learning {
+                            NavigationLink {
+                                LearningDaysView(viewModel: learning)
+                            } label: {
+                                LearningMoreRow(viewModel: learning)
                             }
                         }
                     } header: {
@@ -166,6 +176,23 @@ private struct WorkoutMoreRow: View {
                                      today: viewModel.today, calendar: viewModel.calendar)
         let count = summary.workoutDays
         return count == 1 ? "1 workout this month" : "\(count) workouts this month"
+    }
+}
+
+/// Observes the learning view model itself, since `MoreView` only holds it optionally.
+private struct LearningMoreRow: View {
+    @ObservedObject var viewModel: LearningDaysViewModel
+
+    var body: some View {
+        MoreRow(title: "Learning Days", detail: detail, symbol: "graduationcap", color: LearningDaysView.tint)
+            .task { await viewModel.observe() }
+    }
+
+    private var detail: String {
+        let count = viewModel.summary.learningDays
+        let daysPart = count == 1 ? "1 learning day this month" : "\(count) learning days this month"
+        let ongoing = viewModel.ongoingCourses.count
+        return ongoing == 0 ? daysPart : "\(ongoing) ongoing · \(daysPart)"
     }
 }
 

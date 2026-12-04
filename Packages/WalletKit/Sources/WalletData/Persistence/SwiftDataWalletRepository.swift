@@ -5,7 +5,7 @@ import SwiftData
 import WalletDomain
 
 @MainActor
-public final class SwiftDataWalletRepository: WalletRepository, AccountRepository, CategoryRepository, TagRepository, RecordRepository, WalletResetRepository, BudgetRepository, RecurringRepository, BillReminderRepository, ReceiptRepository, DebtRepository, GoalRepository, SplitRepository, DrinkingDayRepository, WorkoutDayRepository {
+public final class SwiftDataWalletRepository: WalletRepository, AccountRepository, CategoryRepository, TagRepository, RecordRepository, WalletResetRepository, BudgetRepository, RecurringRepository, BillReminderRepository, ReceiptRepository, DebtRepository, GoalRepository, SplitRepository, DrinkingDayRepository, WorkoutDayRepository, LearningDayRepository {
     private let store: WalletStore
     private var subscriptions = Set<AnyCancellable>()
     private var observers: [UUID: AsyncStream<Void>.Continuation] = [:]
@@ -267,6 +267,30 @@ public final class SwiftDataWalletRepository: WalletRepository, AccountRepositor
 
     public func deleteWorkoutExercise(_ name: String) async throws {
         try await store.deleteWorkoutExercise(name)
+        notifyChanges()
+    }
+
+    public func fetchLearningDays() async throws -> [LearningDay] { try await store.fetchLearningDays() }
+
+    public func saveLearningDay(_ day: LearningDay) async throws {
+        try await store.saveLearningDay(day)
+        notifyChanges()
+    }
+
+    public func deleteLearningDay(_ day: DayKey) async throws {
+        try await store.deleteLearningDay(day)
+        notifyChanges()
+    }
+
+    public func fetchLearningCourses() async throws -> [LearningCourse] { try await store.fetchLearningCourses() }
+
+    public func saveLearningCourse(_ course: LearningCourse) async throws {
+        try await store.saveLearningCourse(course)
+        notifyChanges()
+    }
+
+    public func deleteLearningCourse(id: UUID) async throws {
+        try await store.deleteLearningCourse(id: id)
         notifyChanges()
     }
 

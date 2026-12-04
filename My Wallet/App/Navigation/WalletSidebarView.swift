@@ -74,6 +74,7 @@ struct WalletSidebarView: View {
                      theme: dependencies.themeViewModel,
                      drinking: dependencies.drinkingDaysViewModel,
                      workouts: dependencies.workoutDaysViewModel,
+                     learning: dependencies.learningDaysViewModel,
                      appIcons: WalletAppIcons.options,
                      refile: dependencies.refileRecords)
         }

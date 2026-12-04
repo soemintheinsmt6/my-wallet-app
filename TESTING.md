@@ -1188,3 +1188,16 @@ Manual checks:
 2. Pick a month with less spending than the previous one and confirm the Spending card is green and says "less"; with more, red and "more".
 3. Prepare a statement PDF for an account and confirm changes are signed and colored, balances run in order, and long notes wrap without clipping.
 4. Prepare a report long enough for several pages and confirm the slim header and "Page X of N" footer on each.
+
+## Learning Days & Courses (2026-12-04)
+
+More › Personal gained **Learning Days** alongside Drinking Days and Workout Days, with ongoing and finished course management. **472 tests across 68 suites passed**, including `LearningDayTests` covering ongoing course creation, case- and diacritic-insensitive duplicate checks, marking days with multiple courses and optional study minutes/notes, marking a course completely finished while keeping past study history intact, reopening a finished course, renaming and deleting courses (detaching from saved days without unmarking them), future-day/minute/note validation, offline replica deduplication, and `resetWalletData()` preserving learning courses and days. Unsigned macOS and iOS Simulator builds passed, and SwiftLint reports zero warnings in the added and modified Learning files. Not yet exercised interactively on a device; deploy the additive CloudKit development schema (`LearningDayRecord`, `LearningCourseRecord`) before production use.
+
+Manual checks:
+
+1. Open More › Learning Days, add two ongoing courses, and confirm both appear under Ongoing Courses and in More's subtitle count.
+2. Tap today (or `+` Mark Today), open Courses, tick both courses, step study time to 45 min, save, and confirm today is marked on the calendar and listed under This Month with both course names and `45 min`.
+3. Swipe right on one ongoing course (or open it and tap Mark as Finished); confirm it moves to Finished in Courses with today's completion date and its study-day count, while This Month still displays its name on past days.
+4. Reopen the finished course from Courses and confirm it returns to Ongoing; rename it and confirm past days show the new name.
+5. Switch to Year view and confirm the heatmap shades by study minutes and counts learning days, days off, total time, and longest streak.
+6. On a second signed device, verify courses, marked learning days, and finished states synchronize over iCloud.

@@ -29,6 +29,7 @@ struct AppDependencies {
     let splitsViewModel: SplitsViewModel
     let drinkingDaysViewModel: DrinkingDaysViewModel
     let workoutDaysViewModel: WorkoutDaysViewModel
+    let learningDaysViewModel: LearningDaysViewModel
 
     static func make() async throws -> AppDependencies {
         let repository = try await SwiftDataWalletRepository.make(
@@ -109,7 +110,8 @@ struct AppDependencies {
                                            iconSetter: { try await WalletAppIcons.apply($0) }),
             splitsViewModel: splits,
             drinkingDaysViewModel: DrinkingDaysViewModel(useCases: DrinkingDayUseCases(repository: repository)),
-            workoutDaysViewModel: WorkoutDaysViewModel(useCases: WorkoutDayUseCases(repository: repository))
+            workoutDaysViewModel: WorkoutDaysViewModel(useCases: WorkoutDayUseCases(repository: repository)),
+            learningDaysViewModel: LearningDaysViewModel(useCases: LearningDayUseCases(repository: repository))
         )
     }
 }

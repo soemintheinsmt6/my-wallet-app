@@ -59,6 +59,7 @@ struct WalletTabsView: View {
                      theme: dependencies.themeViewModel,
                      drinking: dependencies.drinkingDaysViewModel,
                      workouts: dependencies.workoutDaysViewModel,
+                     learning: dependencies.learningDaysViewModel,
                      appIcons: WalletAppIcons.options,
                      refile: dependencies.refileRecords)
                 .tabItem { Label(WalletTab.more.title, systemImage: WalletTab.more.symbol) }

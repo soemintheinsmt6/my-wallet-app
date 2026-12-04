@@ -672,6 +672,22 @@ Marking from an alcohol expense (2026-11-26): drinks are often already entered a
 
 ---
 
+## Learning Days & Courses (2026-12-04)
+
+> **Status:** Built and unit-tested; **not yet run** in the app; CloudKit production schema deploy pending
+> **Modules:** `WalletDomain/Learning`, `WalletData`, `WalletFeature/Learning`, `WalletFeature/More`
+
+Track multiple ongoing learning courses, mark which courses were worked on each day, and mark any course completely finished once done.
+
+- [x] `LearningCourse` entity: UUID identity, normalized name, ongoing vs. finished state (`completedDay`), with case- and diacritic-insensitive duplicate checks
+- [x] `LearningDay` entity: `DayKey`, optional study duration in minutes, ticked `courseIDs`, and optional note
+- [x] Month calendar and GitHub-style year heatmap in **More → Personal → Learning Days**, shaded by study minutes, with learning days, days off, total study time, current streak and longest streak
+- [x] Ongoing Courses section right on Learning Days (swipe right or open a course to mark it completely finished), plus a full **Courses** screen separating **Ongoing** and **Finished** courses with days-studied counts, completion dates, rename, reopen and delete
+- [x] Add new ongoing courses or mark a course finished directly inside a day's course picker (`LearningDayCourseSelection`)
+- [x] CloudKit-compatible `LearningDayRecord` and `LearningCourseRecord` models with offline replica deduplication; kept apart from wallet statistics, export and Reset Wallet Data
+
+---
+
 ## Dependency Graph
 
 Features should generally be implemented in phase order. Key cross-phase dependencies:
