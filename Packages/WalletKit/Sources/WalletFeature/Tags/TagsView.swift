@@ -58,9 +58,10 @@ public struct TagsView: View {
         }
         .sheet(isPresented: $creating) { TagEditorView(viewModel: viewModel) }
         .sheet(item: $editing) { TagEditorView(viewModel: viewModel, tag: $0) }
-        .confirmationDialog("Delete Label?", isPresented: Binding(
+        .alert("Delete Label?", isPresented: Binding(
             get: { deleting != nil }, set: { if !$0 { deleting = nil } }
-        ), titleVisibility: .visible) {
+        )) {
+            Button("Cancel", role: .cancel) { deleting = nil }
             if let tag = deleting {
                 Button("Delete", role: .destructive) {
                     Task {
@@ -69,8 +70,10 @@ public struct TagsView: View {
                     }
                 }
             }
-            Button("Cancel", role: .cancel) { deleting = nil }
-        } message: { Text("Delete \"\(deleting?.name ?? "")\"? This cannot be undone.") }
+        } message: {
+            Text("Deletes “\(deleting?.name ?? "")” and detaches it from records using it. "
+                 + "No financial records or balances are removed.")
+        }
         .alert("Unable to Update Labels", isPresented: Binding(
             get: { viewModel.errorMessage != nil }, set: { if !$0 { viewModel.errorMessage = nil } }
         )) {
