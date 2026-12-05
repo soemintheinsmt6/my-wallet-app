@@ -36,17 +36,16 @@ struct LearningCoursesView: View {
         .sheet(item: $editorRoute) { route in
             LearningCourseEditorView(viewModel: viewModel, course: route.course)
         }
-        .confirmationDialog("Delete Course?",
-                            isPresented: Binding(get: { deletingCourse != nil },
-                                                 set: { if !$0 { deletingCourse = nil } }),
-                            titleVisibility: .visible) {
-            if let course = deletingCourse {
-                Button("Delete “\(course.name)”", role: .destructive) { delete(course.id) }
-            }
+        .alert("Delete Course?",
+               isPresented: Binding(get: { deletingCourse != nil },
+                                    set: { if !$0 { deletingCourse = nil } })) {
             Button("Cancel", role: .cancel) { deletingCourse = nil }
+            if let course = deletingCourse {
+                Button("Delete", role: .destructive) { delete(course.id) }
+            }
         } message: {
-            Text("Removes this course from your list and detaches it from past learning days. "
-                 + "To keep your study history, mark the course as Finished instead.")
+            Text("Deletes “\(deletingCourse?.name ?? "")” and detaches it from past learning days. "
+                 + "Mark as Finished instead if you want to keep your study history.")
         }
         .alert("Unable to Update Courses", isPresented: Binding(
             get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }

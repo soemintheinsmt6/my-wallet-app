@@ -119,13 +119,13 @@ struct LearningCourseEditorView: View {
                     .disabled(!canSave)
                 }
             }
-            .confirmationDialog("Delete Course?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-                Button("Delete “\(liveCourse?.name ?? normalizedName)”", role: .destructive) {
+            .alert("Delete Course?", isPresented: $confirmingDelete) {
+                Button("Cancel", role: .cancel) {}
+                Button("Delete", role: .destructive) {
                     Task { await deleteCourse() }
                 }
-                Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Removes this course and detaches it from past learning days. "
+                Text("Deletes “\(liveCourse?.name ?? normalizedName)” and detaches it from past learning days. "
                      + "Mark as Finished instead if you want to keep your study history.")
             }
             .interactiveDismissDisabled(isBusy)
@@ -155,14 +155,25 @@ struct LearningCourseEditorView: View {
                            large: true)
                 .animation(.snappy(duration: 0.2), value: isFinishedChoice)
 
-            TextField("Course name", text: $name, axis: .vertical)
-                .lineLimit(1...3)
-                .font(.title.weight(.semibold))
-                .multilineTextAlignment(.center)
-                .textFieldStyle(.plain)
-                .submitLabel(.done)
-                .focused($isNameFocused)
-                .accessibilityLabel("Course name")
+            ZStack {
+                if name.isEmpty && !isNameFocused {
+                    Text("Course name")
+                        .font(.body)
+                        .foregroundStyle(.tertiary)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
+                TextField("", text: $name, axis: .vertical)
+                    .lineLimit(1...3)
+                    .font(.title.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .textFieldStyle(.plain)
+                    .submitLabel(.done)
+                    .focused($isNameFocused)
+                    .frame(maxWidth: .infinity, minHeight: 38)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("Course name")
+            }
 
             if let validationHint {
                 Text(validationHint)

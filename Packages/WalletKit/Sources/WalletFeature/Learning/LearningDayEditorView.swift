@@ -238,7 +238,7 @@ struct LearningDayCourseSelection: View {
             }
         }
         .listStyle(.plain)
-        .navigationTitle(selection.isEmpty ? "Courses" : "Courses (\(selection.count))")
+        .navigationTitle("Courses")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
