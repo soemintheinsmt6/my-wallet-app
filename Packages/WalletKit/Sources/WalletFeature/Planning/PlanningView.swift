@@ -22,7 +22,7 @@ public struct PlanningView: View {
 
     public var body: some View {
         NavigationStack {
-            List {
+            WalletGroupedList {
                 Section {
                     NavigationLink { BudgetsView(viewModel: viewModel) } label: {
                         PlanningRow(title: "Budgets", detail: budgetDetail,

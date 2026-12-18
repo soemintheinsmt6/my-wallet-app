@@ -75,5 +75,8 @@ struct RecordPhotoViewer: View {
                     }
                 }
         }
+        #if os(macOS)
+        .frame(minWidth: 560, minHeight: 640)
+        #endif
     }
 }

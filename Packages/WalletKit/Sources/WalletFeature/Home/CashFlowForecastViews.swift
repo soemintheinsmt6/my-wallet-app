@@ -39,7 +39,14 @@ struct CashFlowForecastSection: View {
                 NavigationStack {
                     WalletEmptyState(title: "Nothing planned", symbol: "checkmark.circle",
                                      message: "This account has no recurring records or unpaid bills in the next \(CashFlowForecaster.defaultDays) days.")
+                        // macOS has no swipe to dismiss a sheet, so it needs a button to close.
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) { Button("Done") { self.open = nil } }
+                        }
                 }
+                #if os(macOS)
+                .frame(minWidth: 420, minHeight: 320)
+                #endif
             }
         }
     }
@@ -117,7 +124,7 @@ struct CashFlowForecastDetailView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            WalletGroupedList {
                 Section {
                     HStack {
                         figure("Today", forecast.startingBalance)

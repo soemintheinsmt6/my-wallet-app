@@ -193,6 +193,9 @@ private struct PasscodeEntrySheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
             }
         }
+        #if os(macOS)
+        .frame(minWidth: 380, minHeight: 560)
+        #endif
     }
 
     private func append(_ digit: String) {

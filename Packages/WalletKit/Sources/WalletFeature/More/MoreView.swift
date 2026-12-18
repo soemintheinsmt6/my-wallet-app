@@ -53,7 +53,7 @@ public struct MoreView: View {
 
     public var body: some View {
         NavigationStack {
-            List {
+            WalletGroupedList {
                 Section {
                     NavigationLink {
                         AccountsView(viewModel: accounts)

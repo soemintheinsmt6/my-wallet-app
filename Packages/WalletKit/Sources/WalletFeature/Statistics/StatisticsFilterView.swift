@@ -84,6 +84,8 @@ struct StatisticsFilterView: View {
                     .disabled(!draft.hasFilters)
                 }
             }
+            // macOS otherwise lays a form out in label columns without section cards.
+            .formStyle(.grouped)
             .navigationTitle("Filters")
             #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)

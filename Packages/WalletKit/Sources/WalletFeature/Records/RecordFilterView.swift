@@ -111,6 +111,8 @@ struct RecordFilterView: View {
                         .disabled(draft.activeFilterCount == 0)
                 }
             }
+            // macOS otherwise lays a form out in label columns without section cards.
+            .formStyle(.grouped)
             .navigationTitle("Filters")
             #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)

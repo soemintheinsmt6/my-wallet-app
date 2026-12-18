@@ -79,7 +79,7 @@ struct ReportsView: View {
     // MARK: - Body
 
     var body: some View {
-        List {
+        WalletGroupedList {
             optionsSection
             if let account = selectedAccount, let statement {
                 statementSections(account: account, statement: statement)

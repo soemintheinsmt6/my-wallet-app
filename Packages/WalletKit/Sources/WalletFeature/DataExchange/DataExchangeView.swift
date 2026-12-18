@@ -13,7 +13,7 @@ public struct DataExchangeView: View {
     public init(viewModel: DataExchangeViewModel) { self.viewModel = viewModel }
 
     public var body: some View {
-        List {
+        WalletGroupedList {
             exportSection
             importSection
             if let message = viewModel.errorMessage {
@@ -144,7 +144,7 @@ private struct ImportPreviewView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            WalletGroupedList {
                 if viewModel.canReverseSigns {
                     Section {
                         Toggle("Amounts are spending", isOn: Binding(
