@@ -5,7 +5,7 @@ import SwiftData
 import WalletDomain
 
 @MainActor
-public final class SwiftDataWalletRepository: WalletRepository, AccountRepository, CategoryRepository, TagRepository, RecordRepository, WalletResetRepository, BudgetRepository, RecurringRepository, BillReminderRepository, ReceiptRepository, DebtRepository, GoalRepository, SplitRepository, DrinkingDayRepository, WorkoutDayRepository, LearningDayRepository {
+public final class SwiftDataWalletRepository: WalletRepository, AccountRepository, CategoryRepository, TagRepository, RecordRepository, WalletResetRepository, BudgetRepository, RecurringRepository, BillReminderRepository, ReceiptRepository, DebtRepository, GoalRepository, SplitRepository, DrinkingDayRepository, WorkoutDayRepository, LearningDayRepository, ShoppingListRepository {
     private let store: WalletStore
     private var subscriptions = Set<AnyCancellable>()
     private var observers: [UUID: AsyncStream<Void>.Continuation] = [:]
@@ -291,6 +291,18 @@ public final class SwiftDataWalletRepository: WalletRepository, AccountRepositor
 
     public func deleteLearningCourse(id: UUID) async throws {
         try await store.deleteLearningCourse(id: id)
+        notifyChanges()
+    }
+
+    public func fetchShoppingItems() async throws -> [ShoppingItem] { try await store.fetchShoppingItems() }
+
+    public func saveShoppingItem(_ item: ShoppingItem) async throws {
+        try await store.saveShoppingItem(item)
+        notifyChanges()
+    }
+
+    public func deleteShoppingItems(ids: Set<UUID>) async throws {
+        try await store.deleteShoppingItems(ids: ids)
         notifyChanges()
     }
 

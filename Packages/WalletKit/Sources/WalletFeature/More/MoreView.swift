@@ -19,6 +19,7 @@ public struct MoreView: View {
     private let drinking: DrinkingDaysViewModel?
     private let workouts: WorkoutDaysViewModel?
     private let learning: LearningDaysViewModel?
+    private let shopping: ShoppingListViewModel?
     private let appIcons: [WalletAppIcon]
     /// Passed through to the categories list so records can be dropped onto a category.
     private let refile: ((Set<UUID>, UUID) async -> Void)?
@@ -30,6 +31,7 @@ public struct MoreView: View {
                 theme: ThemeViewModel? = nil, drinking: DrinkingDaysViewModel? = nil,
                 workouts: WorkoutDaysViewModel? = nil,
                 learning: LearningDaysViewModel? = nil,
+                shopping: ShoppingListViewModel? = nil,
                 appIcons: [WalletAppIcon] = [],
                 refile: ((Set<UUID>, UUID) async -> Void)? = nil) {
         self.accounts = accounts
@@ -45,6 +47,7 @@ public struct MoreView: View {
         self.drinking = drinking
         self.workouts = workouts
         self.learning = learning
+        self.shopping = shopping
         self.appIcons = appIcons
         self.refile = refile
     }
@@ -77,8 +80,15 @@ public struct MoreView: View {
                     Text("Accounts hold balances. Categories and labels organize records.")
                 }
 
-                if drinking != nil || workouts != nil || learning != nil {
+                if drinking != nil || workouts != nil || learning != nil || shopping != nil {
                     Section {
+                        if let shopping {
+                            NavigationLink {
+                                ShoppingListView(viewModel: shopping)
+                            } label: {
+                                ShoppingMoreRow(viewModel: shopping)
+                            }
+                        }
                         if let drinking {
                             NavigationLink {
                                 DrinkingDaysView(viewModel: drinking)
@@ -142,6 +152,25 @@ public struct MoreView: View {
     private var tagsDetail: String {
         let count = tags.tags.count
         return count == 1 ? "1 label" : "\(count) labels"
+    }
+}
+
+/// Observes the shopping view model itself, since `MoreView` only holds it optionally.
+private struct ShoppingMoreRow: View {
+    @ObservedObject var viewModel: ShoppingListViewModel
+
+    var body: some View {
+        MoreRow(title: "Shopping List", detail: detail, symbol: "cart", color: ShoppingListView.tint)
+            .task { await viewModel.observe() }
+    }
+
+    private var detail: String {
+        let count = viewModel.remainingCount
+        switch count {
+        case 0: return "Nothing to buy"
+        case 1: return "1 item to buy"
+        default: return "\(count) items to buy"
+        }
     }
 }
 

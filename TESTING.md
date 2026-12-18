@@ -1201,3 +1201,17 @@ Manual checks:
 4. Reopen the finished course from Courses and confirm it returns to Ongoing; rename it and confirm past days show the new name.
 5. Switch to Year view and confirm the heatmap shades by study minutes and counts learning days, days off, total time, and longest streak.
 6. On a second signed device, verify courses, marked learning days, and finished states synchronize over iCloud.
+
+## Shopping List (2026-12-18)
+
+More › Personal gained **Shopping List**, with Grocery and Supermarket sections. **480 tests across 69 suites passed**, including `ShoppingListTests` covering normalization, validation, duplicate and re-add rules, check-off order, Clear In Cart, replica folding, staying out of wallet reset and the view model's grouping and load errors. The iOS Simulator and macOS app builds succeeded, and a locally signed build launched on the iPhone 18 Pro simulator; the Shopping List screen itself has not been opened yet.
+
+Manual checks:
+
+1. Open More › Shopping List; type three items into Add to Grocery, pressing Return after each, and confirm they appear in order and the field stays focused. Confirm More's subtitle reads "3 items to buy".
+2. Add "milk" to Supermarket while "Milk" is to buy and confirm the "already on your list" alert.
+3. Tap an item's circle and confirm it moves to In Cart, struck through; tap the row and choose Put Back on List.
+4. Check an item off, then type its name in Add to Grocery and confirm it returns to the list rather than appearing twice.
+5. Open an item, change its store and quantity, save, and confirm it moves section and shows the quantity.
+6. Clear In Cart and confirm only checked items go.
+7. On a second signed device, confirm items and their bought state synchronize over iCloud.

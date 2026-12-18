@@ -688,6 +688,22 @@ Track multiple ongoing learning courses, mark which courses were worked on each 
 
 ---
 
+## Shopping List (2026-12-18)
+
+> **Status:** Built and unit-tested; **not yet tried** in the app beyond launching; CloudKit production schema deploy pending
+> **Modules:** `WalletDomain/Shopping`, `WalletData`, `WalletFeature/Shopping`, `WalletFeature/More`
+
+A list of things to buy at the grocery and the supermarket, kept on every device through iCloud, so the list written at home is the one in hand at the shop.
+
+- [x] `ShoppingItem` entity: UUID identity, normalized name, optional free-text quantity ("2", "1 kg"), store (Grocery or Supermarket) and bought state
+- [x] **More → Personal → Shopping List**: one section per store with its items in the order added and a quick-add field at the end of each, so items can be typed one after another
+- [x] Tap the circle or swipe right to check an item off; checked items move to **In Cart** until **Clear In Cart**, so a mistaken tap can be undone
+- [x] An item still to buy cannot be added twice (case and accents ignored); adding the name of a bought item puts that one back instead of duplicating it, so regular purchases are re-added by typing their name
+- [x] Item editor for the name, store and quantity, with Mark as Bought / Put Back on List and Delete
+- [x] CloudKit-compatible `ShoppingItemRecord` with newest-replica resolution; kept apart from wallet statistics, export and Reset Wallet Data
+
+---
+
 ## Dependency Graph
 
 Features should generally be implemented in phase order. Key cross-phase dependencies:
