@@ -25,6 +25,8 @@ extension View {
 /// An uppercase heading on a tinted band, opening a group of editor rows.
 struct WalletEditorSectionHeader: View {
     let title: String
+    /// Off when a list row draws the band instead (see `WalletListSectionHeader`).
+    var showsBand = true
     /// Tapping the band puts the keyboard away, as tapping anywhere outside a field does.
     var onTap: () -> Void = {}
 
@@ -35,7 +37,7 @@ struct WalletEditorSectionHeader: View {
             .padding(.horizontal, 20)
             .padding(.top, 30)
             .padding(.bottom, 16)
-            .background(.quaternary.opacity(0.35))
+            .background(showsBand ? AnyShapeStyle(.quaternary.opacity(0.35)) : AnyShapeStyle(.clear))
             .contentShape(Rectangle())
             .onTapGesture(perform: onTap)
             .accessibilityAddTraits(.isHeader)
@@ -53,9 +55,20 @@ struct WalletListSectionHeader: View {
     init(_ title: String) { self.title = title }
 
     var body: some View {
-        WalletEditorSectionHeader(title: title)
+        WalletEditorSectionHeader(title: title, showsBand: false)
             .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
+            .listRowBackground(WalletListBand())
+    }
+}
+
+/// The section band as a list row's background. A plain list on macOS keeps a few points of inset
+/// around every row's content even with zero insets, so a band drawn by the content stops short of
+/// the list's edges; the row background spans the full width.
+private struct WalletListBand: View {
+    var body: some View {
+        Rectangle().fill(.background)
+            .overlay(Rectangle().fill(.quaternary.opacity(0.35)))
     }
 }
 
@@ -68,9 +81,10 @@ struct WalletListCaption: View {
     init(_ text: String) { self.text = text }
 
     var body: some View {
-        WalletEditorCaption(text)
+        WalletEditorCaption(text, showsBand: false)
             .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
+            .listRowBackground(WalletListBand())
     }
 }
 
@@ -181,8 +195,13 @@ struct WalletEditorNavigationButton: View {
 /// than as another row; followed by a header, the two make one band.
 struct WalletEditorCaption: View {
     let text: String
+    /// Off when a list row draws the band instead (see `WalletListCaption`).
+    let showsBand: Bool
 
-    init(_ text: String) { self.text = text }
+    init(_ text: String, showsBand: Bool = true) {
+        self.text = text
+        self.showsBand = showsBand
+    }
 
     var body: some View {
         Text(text)
@@ -192,7 +211,7 @@ struct WalletEditorCaption: View {
             .padding(.horizontal, WalletMetrics.xLarge)
             .padding(.vertical, WalletMetrics.medium)
             // The same band as `WalletEditorSectionHeader`.
-            .background(.quaternary.opacity(0.35))
+            .background(showsBand ? AnyShapeStyle(.quaternary.opacity(0.35)) : AnyShapeStyle(.clear))
     }
 }
 
